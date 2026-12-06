@@ -56,7 +56,6 @@ function ChatInner() {
         const u = friends.find(f => f.id === dmUserId);
         setActive({ type: 'dm', id: data.chatId, otherId: dmUserId, name: u?.displayName || 'Direct message', other: u });
         setMessages(data.messages);
-        socket.emit('room:join', null, () => {});
       } else if (roomIdParam) {
         const joinRes = await new Promise(resolve => socket.emit('room:join', roomIdParam, resolve));
         if (!joinRes?.ok) {

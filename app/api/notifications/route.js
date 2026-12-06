@@ -24,8 +24,3 @@ export async function GET(req) {
     })),
   });
 }
-
-export async function POST() {
-  const req2 = null;
-  return NextResponse.json({ ok: true });
-}
