@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String        @id @default(auto()) @db.ObjectId @map("_id")
+  email         String        @unique
+  username      String        @unique
+  password      String
+  displayName   String
+  bio           String        @default("")
+  avatarUrl     String        @default("")
+  coverUrl      String        @default("")
+  createdAt     DateTime      @default(now())
+  posts         Post[]
+  comments      Comment[]
+  likes         Like[]
+  messages      Message[]
+  rooms         RoomMember[]
+  notifications Notification[] @relation("notifUser")
+  actorNotifs   Notification[] @relation("notifActor")
+  sentRequests  FriendRequest[] @relation("sender")
+  receivedReqs  FriendRequest[] @relation("receiver")
+}
+
+model FriendRequest {
+  id        String   @id @default(auto()) @db.ObjectId @map("_id")
+  senderId  String @db.ObjectId
+  sender    User     @relation("sender", fields: [senderId], references: [id])
+  receiverId String @db.ObjectId
+  receiver  User     @relation("receiver", fields: [receiverId], references: [id])
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+
+  @@unique([senderId, receiverId])
+}
+
+model Friendship {
+  id        String   @id @default(auto()) @db.ObjectId @map("_id")
+  userAId   String @db.ObjectId
+  userBId   String @db.ObjectId
+  createdAt DateTime @default(now())
+
+  @@unique([userAId, userBId])
+}
+
+model Post {
+  id        String    @id @default(auto()) @db.ObjectId @map("_id")
+  authorId  String @db.ObjectId
+  author    User      @relation(fields: [authorId], references: [id])
+  content   String
+  imageUrl  String    @default("")
+  createdAt DateTime  @default(now())
+  comments  Comment[]
+  likes     Like[]
+}
+
+model Comment {
+  id        String   @id @default(auto()) @db.ObjectId @map("_id")
+  postId    String @db.ObjectId
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String @db.ObjectId
+  author    User     @relation(fields: [authorId], references: [id])
+  content   String
+  createdAt DateTime @default(now())
+}
+
+model Like {
+  id        String   @id @default(auto()) @db.ObjectId @map("_id")
+  postId    String @db.ObjectId
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+  reaction  String   @default("like")
+  createdAt DateTime @default(now())
+
+  @@unique([postId, userId])
+}
+
+model Room {
+  id        String       @id @default(auto()) @db.ObjectId @map("_id")
+  name      String
+  isPrivate Boolean      @default(false)
+  inviteCode String      @unique @default(cuid())
+  creatorId String @db.ObjectId
+  createdAt DateTime     @default(now())
+  members   RoomMember[]
+  messages  Message[]
+}
+
+model RoomMember {
+  id       String  @id @default(auto()) @db.ObjectId @map("_id")
+  roomId   String @db.ObjectId
+  room     Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId   String @db.ObjectId
+  user     User    @relation(fields: [userId], references: [id])
+  lastRead DateTime?
+
+  @@unique([roomId, userId])
+}
+
+model DirectChat {
+  id         String   @id @default(auto()) @db.ObjectId @map("_id")
+  userAId    String @db.ObjectId
+  userBId    String @db.ObjectId
+  createdAt  DateTime @default(now())
+  messages   Message[]
+
+  @@unique([userAId, userBId])
+}
+
+model Message {
+  id           String     @id @default(auto()) @db.ObjectId @map("_id")
+  roomId       String? @db.ObjectId
+  room         Room?      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  directChatId String? @db.ObjectId
+  directChat   DirectChat? @relation(fields: [directChatId], references: [id], onDelete: Cascade)
+  senderId     String @db.ObjectId
+  sender       User       @relation(fields: [senderId], references: [id])
+  content      String
+  createdAt    DateTime   @default(now())
+}
+
+model Notification {
+  id        String   @id @default(auto()) @db.ObjectId @map("_id")
+  userId    String @db.ObjectId
+  user      User     @relation("notifUser", fields: [userId], references: [id])
+  type      String
+  actorId   String @db.ObjectId
+  actor     User     @relation("notifActor", fields: [actorId], references: [id])
+  payload   String   @default("{}")
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}

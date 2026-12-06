@@ -8,7 +8,8 @@ const fs = require('fs');
 const jwt = require('jsonwebtoken');
 const { PrismaClient } = require('@prisma/client');
 
-const prisma = new PrismaClient();
+if (!process.env.DATABASE_URL) process.env.DATABASE_URL = 'file:./dev.db';
+
 const dev = process.env.NODE_ENV !== 'production';
 const port = process.env.PORT || 3000;
 const SECRET = process.env.JWT_SECRET || 'dev-secret-change-me';
@@ -19,14 +20,15 @@ const handle = app.getRequestHandler();
 function ensureDatabase() {
   if (process.env.SKIP_DB_PUSH === '1') return;
   try {
-    const schemaPath = path.join(__dirname, 'prisma', 'schema.prisma');
-    execSync(`npx prisma db push --skip-generate --schema "${schemaPath}"`, { stdio: 'inherit' });
+    execSync(`node "${path.join(__dirname, 'scripts', 'setup-db.js')}"`, { stdio: 'inherit' });
   } catch (err) {
     console.error('Warning: could not set up the database automatically:', err.message);
   }
 }
 
 ensureDatabase();
+
+const prisma = new PrismaClient();
 
 app.prepare().then(() => {
   const server = http.createServer((req, res) => {
