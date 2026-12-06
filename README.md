@@ -1,27 +1,104 @@
-# Purple Chat — Facebook-style Social Network with Real-time Chat
+# 💜 Purple Chat
 
-A full-stack social app: news feed with reactions and comments, friend system, notifications, and real-time group chat rooms + direct messages.
+A Facebook-style full-stack social network with **real-time chat**, built with Next.js, Socket.IO and Prisma. Works with **SQLite (zero-config), PostgreSQL, MySQL, and MongoDB**.
 
-## Features
+---
 
-- 🔐 Email/password auth (JWT httpOnly cookie, bcrypt hashing)
-- 👤 Profiles with avatar & cover photo upload, bio, display name
-- 👥 Friends: search people, send/accept/decline requests, remove friends
-- 📰 News feed: create posts with images, 5 reactions (👍❤️😂😮😢), comments, delete own posts
-- 💬 Real-time chat via Socket.IO:
-  - Group chat rooms (public + private with invite codes)
-  - 1-to-1 direct messages
-  - Live typing indicators
-  - Online presence indicators
-  - Message history
-- 🔔 Real-time notifications (friend requests, likes, comments, messages) with unread badge + toasts
-- 🖼 Image uploads (avatars, covers, post images) stored in `public/uploads`
+## ✨ Features
 
-## Database — works with SQLite, PostgreSQL, MySQL & MongoDB
+### 🔐 Accounts & Authentication
+- Register with email, username, display name and password
+- Passwords hashed with **bcrypt**, sessions via **JWT in an httpOnly cookie**
+- Persistent login (30-day sessions), logout
+- Input validation with friendly, readable error messages
+- Session restore on page refresh (`/api/auth/me`)
 
-Zero config by default: with no environment variables the app uses a built-in SQLite database (`prisma/dev.db`) that is created automatically on first start.
+### 📰 Home Page & News Feed (`/`)
+The home page **is the feed**:
+- **Post composer** — "What's on your mind…" box with optional photo upload
+- **News feed** shows your posts plus posts from all your friends, newest first
+- **5 emoji reactions** — 👍 like, ❤️ love, 😂 haha, 😮 wow, 😢 sad (toggle on/off, switch reactions)
+- **Comments** — expandable comment thread on every post, live count of reactions & comments
+- **Delete your own posts** (post + its comments/likes are removed)
+- Photo posts render full-width images
 
-To use another database, set `DATABASE_URL` and (re)start the app — everything else is automatic:
+### 👤 Profiles (`/profile/<username>`)
+- **Cover photo** and **avatar** with image upload (camera buttons in edit mode)
+- Editable display name and bio
+- Join date, username (`@handle`)
+- All of that user's posts with full interaction (react/comment)
+- Action buttons depending on relationship: **Add Friend / Request sent / ✓ Friends** and **💬 Message** (opens a DM)
+
+### 👥 Friends
+- **People search** (`/people`) — find users by name or username with live search
+- **Send friend requests**, **accept** or **decline** incoming requests
+- **Friends list** (`/friends`) with remove-friend
+- Outgoing pending requests shown with status
+- Requesting someone who already requested you instantly creates the friendship (mutual accept)
+- Friends' posts appear in your feed; friends get online-presence indicators
+
+### 💬 Real-Time Chat (`/chat`) — Socket.IO
+- **Group chat rooms** — join any number of rooms, chat with everyone in them
+- **1-to-1 direct messages** with any user (started from profile or the chat sidebar)
+- **Live message delivery** — messages appear instantly for everyone in the conversation
+- **Typing indicators** — "X is typing…" while someone writes
+- **Online presence** — green dot + "Online/Offline" status for friends and DM contacts, updated live
+- **Message history** — last 100 messages loaded per conversation
+- Grouped bubbles (yours right/purple, theirs left), timestamps, avatars
+- Sidebar with all rooms, all DMs (with last-message preview), and one-click "start a DM" from your friends list
+
+### 🏛️ Chat Rooms (`/rooms`)
+- **Create rooms** — public or **private (invite-code only)**
+- **Invite codes** — copy a code from the chat header; anyone can join a private room by pasting it on the Rooms page
+- **Discover public rooms** you're not in yet, with member counts, and join in one click
+- Room membership is enforced server-side: only members can read or send messages
+
+### 🔔 Notifications (`/notifications`)
+Real-time notification system with unread badge in the navbar and toast popups:
+- **Friend requests** received
+- **Likes** on your posts
+- **Comments** on your posts
+- **New direct messages**
+- Unread counter, unread highlighting, mark-all-read when you open the page
+- Click-through: friend requests → Friends page, likes/comments → feed
+
+### 🖼️ Image Uploads
+- Avatars, cover photos, post images
+- Stored in `public/uploads`, served as static files
+- Client-side preview, 5 MB limit, PNG/JPEG/GIF/WebP only, enforced server-side
+
+### 🎨 Design
+- Facebook-inspired layout with a **purple design system** (violet primary, gradient logo, lavender accents)
+- Custom favicon, responsive layout (sidebar collapses on mobile)
+- Toast notifications, loading states, empty states
+
+---
+
+## 🚀 Quick Start (zero config)
+
+```bash
+npm install
+npm run dev       # http://localhost:3000
+```
+
+That's it. With no environment variables the app uses a built-in **SQLite** database (`prisma/dev.db`) that is **created automatically on first start** — no `.env`, no manual database steps.
+
+**Try real-time chat:** open the app in two browsers (one incognito), register two accounts, add each other as friends, and watch messages, typing indicators, and notifications appear instantly.
+
+### Production
+
+```bash
+npm run build
+npm start         # NODE_ENV=production node server.js
+```
+
+Set `JWT_SECRET` to a long random string in production.
+
+---
+
+## 🗄️ Database — SQLite, PostgreSQL, MySQL & MongoDB
+
+Set `DATABASE_URL` and (re)start the app — everything else is automatic. On startup the app detects the database type from the connection string, picks the matching Prisma schema, syncs the database, and regenerates the client.
 
 ```bash
 # PostgreSQL (Neon, Supabase, Railway, self-hosted...)
@@ -32,49 +109,79 @@ DATABASE_URL="mysql://user:password@host:3306/purple_chat" npm run dev
 
 # MongoDB (Atlas or self-hosted)
 DATABASE_URL="mongodb+srv://user:password@cluster.mongodb.net/purple_chat" npm run dev
+
+# SQLite (default when unset)
+DATABASE_URL="file:./dev.db"
 ```
 
-On startup the app detects the database type from the connection string, picks the matching Prisma schema, syncs the database, and regenerates the client. You can also run the setup on its own with `npm run setup`.
+Run the setup on its own anytime with `npm run setup` (or the older alias `npm run db:push`).
 
-For hosted production databases, set `SKIP_DB_PUSH=1` to disable automatic schema sync and use `prisma migrate deploy` instead. See `.env.example` for all options.
+**Production databases:** set `SKIP_DB_PUSH=1` to disable automatic schema sync and use `prisma migrate deploy` instead. All options are documented in `.env.example`.
 
-## Tech Stack
+---
+
+## 🧭 Pages
+
+| Page | Route | What it does |
+|---|---|---|
+| Login | `/login` | Email + password sign-in |
+| Register | `/register` | Create an account |
+| **Home / Feed** | `/` | Post composer + news feed with reactions & comments |
+| Chat | `/chat` | Rooms + DMs, typing indicators, presence (`?room=<id>` or `?dm=<userId>`) |
+| Rooms | `/rooms` | Create rooms, join by invite code, discover public rooms |
+| Friends | `/friends` | Requests (accept/decline), friends list, sent requests |
+| People | `/people` | Search all users and add friends |
+| Profile | `/profile/<username>` | Avatar/cover, bio, posts, friend & message actions |
+| Notifications | `/notifications` | Full notification history with read state |
+
+## 🔌 API Overview (25 routes)
+
+| Area | Endpoints |
+|---|---|
+| Auth | `POST /api/auth/register` · `POST /api/auth/login` · `POST /api/auth/logout` · `GET /api/auth/me` |
+| Users | `GET /api/users/search?q=` · `GET /api/users/[username]` (profile + posts + friendship state) · `PUT /api/profile` |
+| Friends | `POST /api/friends/request` · `POST /api/friends/respond` · `GET /api/friends/list` · `POST /api/friends/delete` |
+| Posts | `GET /api/posts` (feed) · `POST /api/posts` · `DELETE /api/posts/[id]` · `POST /api/posts/[id]/like` · `POST /api/posts/[id]/comments` |
+| Rooms | `GET/POST /api/rooms` · `POST /api/rooms/[id]/join` · `POST /api/rooms/join-by-code` · `GET /api/rooms/[id]/messages` · `GET /api/rooms/[id]/members` |
+| DMs | `GET/POST /api/dms` · `GET /api/dms/[userId]/messages` |
+| Notifications | `GET /api/notifications` · `POST /api/notifications/read` |
+| Uploads | `POST /api/upload` (multipart, images only) |
+
+All endpoints require the session cookie except auth register/login, and every mutation is authorized server-side (e.g., only room members can read/send room messages, only post authors can delete).
+
+## ⚡ Real-Time Events (Socket.IO)
+
+| Event | Direction | Purpose |
+|---|---|---|
+| `room:join` | client → server | Join a room's live channel (membership checked) |
+| `chat:message` | both | Send/receive room and DM messages (persisted to DB) |
+| `chat:typing` | client → server | Broadcast typing indicators |
+| `presence:update` | server → clients | Online/offline status of users |
+| `notification:new` | server → client | Live friend requests, likes, comments, messages |
+| `friend:accepted` | server → client | Toast when a friend request is accepted |
+
+Authentication happens automatically via the session cookie. Server code lives in `server.js`; the client connection is managed in `components/AuthProvider.js`.
+
+---
+
+## 🗂️ Project Structure
+
+```
+server.js               # Custom HTTP server: Next.js + Socket.IO wiring + auto DB setup
+scripts/setup-db.js     # Universal database setup (SQLite / Postgres / MySQL / MongoDB)
+prisma/schema.prisma    # SQLite schema (default)
+prisma/schemas/         # PostgreSQL / MySQL / MongoDB schema variants
+lib/                    # auth (JWT + cookies), prisma client, socket emit helpers
+app/api/                # 25 REST API routes
+app/                    # 9 pages (feed, chat, rooms, profile, friends, people, notifications…)
+components/             # AuthProvider (auth + socket + toasts), Navbar, PostCard
+public/uploads/         # User-uploaded images
+```
+
+## 🧰 Tech Stack
 
 - **Next.js 14** (App Router, React 18) — frontend + API routes
-- **Socket.IO** — realtime layer on a custom Node server
+- **Socket.IO** — real-time layer on a custom Node server
 - **Prisma** — database: SQLite (zero-config default), PostgreSQL, MySQL or MongoDB via `DATABASE_URL`
 - **JWT + bcryptjs** — authentication
-
-## Getting Started
-
-```bash
-npm install
-npm run dev       # http://localhost:3000
-```
-
-That's it — no environment variables or manual database setup needed. The SQLite database is created automatically the first time the server starts.
-
-Open two different browsers (or one normal + one incognito window), register two accounts, add each other as friends, and watch messages, typing indicators, and notifications appear instantly.
-
-### Production
-
-```bash
-npm run build
-npm start
-```
-
-## Project Structure
-
-```
-server.js          # custom HTTP server: Next.js + Socket.IO wiring
-prisma/schema.prisma  # data model (users, posts, rooms, messages, ...)
-lib/               # auth helpers, prisma client, socket emit helpers
-app/api/           # REST API routes (auth, friends, posts, rooms, dms, ...)
-app/               # pages (feed, chat, profile, friends, people, rooms, notifications)
-components/        # AuthProvider (auth + socket context), Navbar, PostCard
-```
-
-## Notes
-
-- Set `JWT_SECRET` env var in production.
-- With no `DATABASE_URL`, the SQLite file lives at `prisma/dev.db` (auto-created on first start; set `SKIP_DB_PUSH=1` to disable the auto-setup).
+- **Plain CSS** — purple design system, no UI framework dependencies
