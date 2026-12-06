@@ -21,16 +21,17 @@ A full-stack social app: news feed with reactions and comments, friend system, n
 
 - **Next.js 14** (App Router, React 18) — frontend + API routes
 - **Socket.IO** — realtime layer on a custom Node server
-- **Prisma + SQLite** — database (zero-config)
+- **Prisma + SQLite** — database (auto-created on first start)
 - **JWT + bcryptjs** — authentication
 
 ## Getting Started
 
 ```bash
 npm install
-npm run db:push   # create the SQLite database
 npm run dev       # http://localhost:3000
 ```
+
+That's it — no environment variables or manual database setup needed. The SQLite database is created automatically the first time the server starts.
 
 Open two different browsers (or one normal + one incognito window), register two accounts, add each other as friends, and watch messages, typing indicators, and notifications appear instantly.
 
@@ -55,4 +56,4 @@ components/        # AuthProvider (auth + socket context), Navbar, PostCard
 ## Notes
 
 - Set `JWT_SECRET` env var in production.
-- The SQLite file lives at `prisma/dev.db`.
+- The SQLite file lives at `prisma/dev.db` (auto-created on first start; set `SKIP_DB_PUSH=1` to disable the auto-setup).
