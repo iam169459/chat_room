@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String        @id @default(cuid())
+  email         String        @unique
+  username      String        @unique
+  password      String
+  displayName   String
+  bio           String        @default("")
+  avatarUrl     String        @default("")
+  coverUrl      String        @default("")
+  createdAt     DateTime      @default(now())
+  posts         Post[]
+  comments      Comment[]
+  likes         Like[]
+  messages      Message[]
+  rooms         RoomMember[]
+  notifications Notification[] @relation("notifUser")
+  actorNotifs   Notification[] @relation("notifActor")
+  sentRequests  FriendRequest[] @relation("sender")
+  receivedReqs  FriendRequest[] @relation("receiver")
+}
+
+model FriendRequest {
+  id        String   @id @default(cuid())
+  senderId  String
+  sender    User     @relation("sender", fields: [senderId], references: [id])
+  receiverId String
+  receiver  User     @relation("receiver", fields: [receiverId], references: [id])
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+
+  @@unique([senderId, receiverId])
+}
+
+model Friendship {
+  id        String   @id @default(cuid())
+  userAId   String
+  userBId   String
+  createdAt DateTime @default(now())
+
+  @@unique([userAId, userBId])
+}
+
+model Post {
+  id        String    @id @default(cuid())
+  authorId  String
+  author    User      @relation(fields: [authorId], references: [id])
+  content   String
+  imageUrl  String    @default("")
+  createdAt DateTime  @default(now())
+  comments  Comment[]
+  likes     Like[]
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  content   String
+  createdAt DateTime @default(now())
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  reaction  String   @default("like")
+  createdAt DateTime @default(now())
+
+  @@unique([postId, userId])
+}
+
+model Room {
+  id        String       @id @default(cuid())
+  name      String
+  isPrivate Boolean      @default(false)
+  inviteCode String      @unique @default(cuid())
+  creatorId String
+  createdAt DateTime     @default(now())
+  members   RoomMember[]
+  messages  Message[]
+}
+
+model RoomMember {
+  id       String  @id @default(cuid())
+  roomId   String
+  room     Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User    @relation(fields: [userId], references: [id])
+  lastRead DateTime?
+
+  @@unique([roomId, userId])
+}
+
+model DirectChat {
+  id         String   @id @default(cuid())
+  userAId    String
+  userBId    String
+  createdAt  DateTime @default(now())
+  messages   Message[]
+
+  @@unique([userAId, userBId])
+}
+
+model Message {
+  id           String     @id @default(cuid())
+  roomId       String?
+  room         Room?      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  directChatId String?
+  directChat   DirectChat? @relation(fields: [directChatId], references: [id], onDelete: Cascade)
+  senderId     String
+  sender       User       @relation(fields: [senderId], references: [id])
+  content      String
+  createdAt    DateTime   @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation("notifUser", fields: [userId], references: [id])
+  type      String
+  actorId   String
+  actor     User     @relation("notifActor", fields: [actorId], references: [id])
+  payload   String   @default("{}")
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}

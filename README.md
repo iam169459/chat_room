@@ -17,11 +17,32 @@ A full-stack social app: news feed with reactions and comments, friend system, n
 - 🔔 Real-time notifications (friend requests, likes, comments, messages) with unread badge + toasts
 - 🖼 Image uploads (avatars, covers, post images) stored in `public/uploads`
 
+## Database — works with SQLite, PostgreSQL, MySQL & MongoDB
+
+Zero config by default: with no environment variables the app uses a built-in SQLite database (`prisma/dev.db`) that is created automatically on first start.
+
+To use another database, set `DATABASE_URL` and (re)start the app — everything else is automatic:
+
+```bash
+# PostgreSQL (Neon, Supabase, Railway, self-hosted...)
+DATABASE_URL="postgresql://user:password@host:5432/purple_chat" npm run dev
+
+# MySQL / MariaDB
+DATABASE_URL="mysql://user:password@host:3306/purple_chat" npm run dev
+
+# MongoDB (Atlas or self-hosted)
+DATABASE_URL="mongodb+srv://user:password@cluster.mongodb.net/purple_chat" npm run dev
+```
+
+On startup the app detects the database type from the connection string, picks the matching Prisma schema, syncs the database, and regenerates the client. You can also run the setup on its own with `npm run setup`.
+
+For hosted production databases, set `SKIP_DB_PUSH=1` to disable automatic schema sync and use `prisma migrate deploy` instead. See `.env.example` for all options.
+
 ## Tech Stack
 
 - **Next.js 14** (App Router, React 18) — frontend + API routes
 - **Socket.IO** — realtime layer on a custom Node server
-- **Prisma + SQLite** — database (auto-created on first start)
+- **Prisma** — database: SQLite (zero-config default), PostgreSQL, MySQL or MongoDB via `DATABASE_URL`
 - **JWT + bcryptjs** — authentication
 
 ## Getting Started
@@ -56,4 +77,4 @@ components/        # AuthProvider (auth + socket context), Navbar, PostCard
 ## Notes
 
 - Set `JWT_SECRET` env var in production.
-- The SQLite file lives at `prisma/dev.db` (auto-created on first start; set `SKIP_DB_PUSH=1` to disable the auto-setup).
+- With no `DATABASE_URL`, the SQLite file lives at `prisma/dev.db` (auto-created on first start; set `SKIP_DB_PUSH=1` to disable the auto-setup).

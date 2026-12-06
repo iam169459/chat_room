@@ -4,10 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "node server.js",
-    "build": "prisma generate && next build",
+    "build": "next build",
     "start": "NODE_ENV=production node server.js",
     "postinstall": "prisma generate",
-    "db:push": "prisma db push"
+    "setup": "node scripts/setup-db.js",
+    "db:push": "node scripts/setup-db.js"
   },
   "dependencies": {
     "@prisma/client": "^6.2.1",
