@@ -2,8 +2,12 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { signToken, sanitizeUser } from '@/lib/auth';
+import { dbErrorResponse } from '@/lib/db-errors';
+import { withDb } from '@/lib/db-errors';
 
-export async function POST(req) {
+export const dynamic = 'force-dynamic';
+
+export const POST = withDb(async (req) => {
   try {
     const { email, password } = await req.json();
     if (!email || !password) {
@@ -19,6 +23,6 @@ export async function POST(req) {
     return res;
   } catch (err) {
     console.error('Login error:', err);
-    return NextResponse.json({ error: 'Server error — make sure the database is set up (npm run db:push)' }, { status: 500 });
+    return dbErrorResponse(err);
   }
-}
+});

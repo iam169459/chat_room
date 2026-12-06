@@ -6,7 +6,6 @@ const { execSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const jwt = require('jsonwebtoken');
-const { PrismaClient } = require('@prisma/client');
 
 if (!process.env.DATABASE_URL) process.env.DATABASE_URL = 'file:./dev.db';
 
@@ -28,6 +27,9 @@ function ensureDatabase() {
 
 ensureDatabase();
 
+// Require the Prisma client AFTER database setup so a freshly generated
+// client (e.g. after switching DATABASE_URL to another provider) is loaded.
+const { PrismaClient } = require("@prisma/client");
 const prisma = new PrismaClient();
 
 app.prepare().then(() => {
@@ -68,23 +70,21 @@ app.prepare().then(() => {
   });
 
   io.on('connection', async socket => {
+    console.log('[debug] connection, userId:', socket.userId || 'NONE');
     if (!socket.userId) return;
     const userId = socket.userId;
     socket.join(`user:${userId}`);
 
-    const wasOnline = onlineUsers.has(userId);
-    onlineUsers.set(userId, (onlineUsers.get(userId) || 0) + 1);
-    if (!wasOnline) {
-      const friendIds = await getFriendIds(userId);
-      friendIds.forEach(f => io.to(`user:${f}`).emit('presence:update', { userId, online: true }));
-      io.emit('presence:update', { userId, online: true });
-    }
-
+    // Register all event handlers synchronously before any async work so a
+    // slow or failed DB query can never leave the socket without handlers.
     socket.on('room:join', async (roomId, cb) => {
+      console.log('[debug] room:join handler entered', roomId, userId);
       try {
+        console.log('[debug] querying member');
         const member = await prisma.roomMember.findUnique({
           where: { roomId_userId: { roomId, userId } },
         });
+        console.log('[debug] member result:', member ? member.id : null);
         if (!member) return cb && cb({ error: 'Not a member' });
         socket.join(`room:${roomId}`);
         cb && cb({ ok: true });
@@ -156,6 +156,21 @@ app.prepare().then(() => {
         onlineUsers.set(userId, count);
       }
     });
+
+    // Async presence broadcast — safe to run after handler registration.
+    (async () => {
+      try {
+        const wasOnline = onlineUsers.has(userId);
+        onlineUsers.set(userId, (onlineUsers.get(userId) || 0) + 1);
+        if (!wasOnline) {
+          const friendIds = await getFriendIds(userId);
+          friendIds.forEach(f => io.to(`user:${f}`).emit('presence:update', { userId, online: true }));
+          io.emit('presence:update', { userId, online: true });
+        }
+      } catch (err) {
+        console.error('Presence error:', err?.message || err);
+      }
+    })();
   });
 
   async function getFriendIds(userId) {

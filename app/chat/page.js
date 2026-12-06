@@ -8,7 +8,7 @@ import Navbar from '@/components/Navbar';
 import { Avatar } from '@/components/Navbar';
 
 function ChatInner() {
-  const { user, loading, socket, isOnline } = useAuth();
+  const { user, loading, socket, socketHealthy, isOnline } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const dmUserId = searchParams.get('dm');
@@ -57,16 +57,15 @@ function ChatInner() {
         setActive({ type: 'dm', id: data.chatId, otherId: dmUserId, name: u?.displayName || 'Direct message', other: u });
         setMessages(data.messages);
       } else if (roomIdParam) {
-        const joinRes = await new Promise(resolve => socket.emit('room:join', roomIdParam, resolve));
-        if (!joinRes?.ok) {
-          router.push('/chat');
-          return;
-        }
         const [msgRes, roomRes] = await Promise.all([
           fetch(`/api/rooms/${roomIdParam}/messages`),
           fetch(`/api/rooms/${roomIdParam}/members`),
         ]);
         if (cancelled) return;
+        if (msgRes.status === 403 || msgRes.status === 404) {
+          router.push('/chat');
+          return;
+        }
         if (msgRes.ok) setMessages((await msgRes.json()).messages);
         if (roomRes.ok) setRoomMembers((await roomRes.json()).members);
         const room = rooms.find(r => r.id === roomIdParam);
@@ -115,20 +114,72 @@ function ChatInner() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, typingUsers]);
 
-  const sendMessage = e => {
+  useEffect(() => {
+    if (!socket || !socketHealthy || active?.type !== 'room') return;
+    socket.emit('room:join', active.id, () => {});
+  }, [socket, socketHealthy, active]);
+
+  useEffect(() => {
+    if (!active || socketHealthy) return;
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const url = active.type === 'room' ? `/api/rooms/${active.id}/messages` : `/api/dms/${active.otherId}/messages`;
+        const res = await fetch(url);
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        setMessages(prev => {
+          const seen = new Set(prev.map(m => m.id));
+          const fresh = (data.messages || []).filter(m => !seen.has(m.id));
+          return fresh.length ? [...prev, ...fresh] : prev;
+        });
+      } catch {}
+    };
+    const t = setInterval(poll, 2500);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, [active, socketHealthy]);
+
+  const sendMessage = async e => {
     e.preventDefault();
     const content = input.trim();
-    if (!content || !socket || !active) return;
+    if (!content || !active) return;
     const payload = active.type === 'room' ? { roomId: active.id, content } : { directChatId: active.id, content };
-    socket.emit('chat:message', payload, res => {
-      if (res?.ok) setMessages(prev => (prev.some(m => m.id === res.message.id) ? prev : [...prev, res.message]));
-    });
     setInput('');
+    if (socket && socketHealthy) {
+      socket.emit('chat:message', payload, res => {
+        if (res?.ok) setMessages(prev => (prev.some(m => m.id === res.message.id) ? prev : [...prev, res.message]));
+        else fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+          .then(r => (r.ok ? r.json() : null))
+          .then(d => d?.message && setMessages(prev => (prev.some(m => m.id === d.message.id) ? prev : [...prev, d.message])))
+          .catch(() => {});
+      });
+    } else {
+      try {
+        const res = await fetch('/api/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (res.ok && data.message) {
+          setMessages(prev => (prev.some(m => m.id === data.message.id) ? prev : [...prev, data.message]));
+        } else {
+          setInput(content);
+          alert(data.error || 'Could not send the message');
+        }
+      } catch {
+        setInput(content);
+        alert('Network error — could not send the message');
+      }
+    }
   };
 
   const onInputChange = e => {
     setInput(e.target.value);
-    if (!socket || !active) return;
+    if (!socket || !active || !socketHealthy) return;
     if (!typingTimer.current) {
       socket.emit('chat:typing', active.type === 'room' ? { roomId: active.id } : { directChatId: active.id });
       typingTimer.current = setTimeout(() => {

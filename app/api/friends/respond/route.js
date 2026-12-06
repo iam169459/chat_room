@@ -2,8 +2,11 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
 import { emitToUser } from '@/lib/emit';
+import { withDb } from '@/lib/db-errors';
 
-export async function POST(req) {
+export const dynamic = 'force-dynamic';
+
+export const POST = withDb(async (req) => {
   const me = await getAuthUser(req);
   if (!me) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { requestId, action } = await req.json();
@@ -21,4 +24,4 @@ export async function POST(req) {
   }
   await prisma.friendRequest.update({ where: { id: requestId }, data: { status: 'declined' } });
   return NextResponse.json({ status: 'declined' });
-}
+});

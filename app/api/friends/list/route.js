@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser, publicUser } from '@/lib/auth';
+import { withDb } from '@/lib/db-errors';
 
-export async function GET(req) {
+export const dynamic = 'force-dynamic';
+
+export const GET = withDb(async (req) => {
   const me = await getAuthUser(req);
   if (!me) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
@@ -26,4 +29,4 @@ export async function GET(req) {
     incoming: incoming.map(r => ({ requestId: r.id, user: publicUser(r.sender) })),
     outgoing: outgoing.map(r => ({ requestId: r.id, user: publicUser(r.receiver) })),
   });
-}
+});

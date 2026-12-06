@@ -1,0 +1,13 @@
+import { io } from 'socket.io-client';
+const reg = await fetch('http://localhost:3100/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'm@m.com', username: 'muser1', displayName: 'M', password: 'secret123' }) });
+const cookie = reg.headers.get('set-cookie').split(';')[0];
+console.log('cookie ok:', cookie.startsWith('token='));
+const room = await (await fetch('http://localhost:3100/api/rooms', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'M' }) })).json();
+console.log('room:', room.room?.id);
+const s1 = io('http://localhost:3100', { extraHeaders: { cookie }, transports: ['websocket'], reconnection: false, timeout: 5000 });
+s1.on('connect', () => console.log('connected'));
+s1.on('connect_error', e => console.log('connect_error:', e.message));
+await new Promise((res, rej) => { s1.on('connect', res); setTimeout(() => rej(new Error('connect timeout')), 8000); });
+console.log('emitting room:join...');
+s1.emit('room:join', room.room.id, x => console.log('ack:', JSON.stringify(x)));
+setTimeout(() => { console.log('done waiting'); s1.close(); process.exit(0); }, 6000);

@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser, publicUser } from '@/lib/auth';
+import { withDb } from '@/lib/db-errors';
 
-export async function GET(req, { params }) {
+export const dynamic = 'force-dynamic';
+
+export const GET = withDb(async (req, { params }) => {
   const me = await getAuthUser(req);
   if (!me) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const member = await prisma.roomMember.findUnique({
@@ -22,4 +25,4 @@ export async function GET(req, { params }) {
     roomId: m.roomId,
     sender: publicUser(m.sender),
   })) });
-}
+});

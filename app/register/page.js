@@ -7,7 +7,7 @@ import { useAuth } from '@/components/AuthProvider';
 export default function RegisterPage() {
   const { user, loading, register } = useAuth();
   const router = useRouter();
-  const [form, setForm] = useState({ displayName: '', email: '', username: '', password: '' });
+  const [form, setForm] = useState({ displayName: '', email: '', username: '', password: '', confirmPassword: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -19,8 +19,12 @@ export default function RegisterPage() {
 
   const submit = async e => {
     e.preventDefault();
-    setBusy(true);
     setError('');
+    if (form.password !== form.confirmPassword) {
+      setError('Passwords do not match');
+      return;
+    }
+    setBusy(true);
     try {
       await register(form.email, form.username, form.displayName, form.password);
     } catch (err) {
@@ -40,6 +44,7 @@ export default function RegisterPage() {
         <input value={form.email} onChange={set('email')} placeholder="Email" type="email" required />
         <input value={form.username} onChange={set('username')} placeholder="Username (a-z, 0-9, _)" required />
         <input value={form.password} onChange={set('password')} placeholder="Password (min 6 chars)" type="password" required />
+        <input value={form.confirmPassword} onChange={set('confirmPassword')} placeholder="Confirm password" type="password" required />
         {error && <div className="form-error">{error}</div>}
         <button className="btn btn-success btn-block" disabled={busy}>{busy ? 'Creating…' : 'Sign Up'}</button>
         <hr />

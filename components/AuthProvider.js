@@ -10,7 +10,9 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [socket, setSocket] = useState(null);
+  const [socketHealthy, setSocketHealthy] = useState(false);
   const [onlineUsers, setOnlineUsers] = useState(new Set());
+  const [dbOnlineUsers, setDbOnlineUsers] = useState(new Set());
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [notificationFeed, setNotificationFeed] = useState([]);
   const [toasts, setToasts] = useState([]);
@@ -47,9 +49,13 @@ export function AuthProvider({ children }) {
     if (!user) return;
     refreshNotifications();
 
-    const s = io({ withCredentials: true });
+    const s = io({ withCredentials: true, reconnectionAttempts: 5, reconnectionDelay: 3000 });
     socketRef.current = s;
     setSocket(s);
+
+    s.on('connect', () => setSocketHealthy(true));
+    s.on('disconnect', () => setSocketHealthy(false));
+    s.on('connect_error', () => setSocketHealthy(false));
 
     s.on('notification:new', n => {
       setUnreadNotifications(v => v + 1);
@@ -76,9 +82,21 @@ export function AuthProvider({ children }) {
       });
     });
 
+    const heartbeat = setInterval(() => {
+      fetch('/api/presence', { method: 'POST' }).catch(() => {});
+      fetch('/api/presence')
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => {
+          if (data?.onlineIds) setDbOnlineUsers(new Set(data.onlineIds));
+        })
+        .catch(() => {});
+    }, 30000);
+    heartbeat();
+
     return () => {
       s.disconnect();
       socketRef.current = null;
+      clearInterval(heartbeat);
     };
   }, [user, refreshNotifications, pushToast]);
 
@@ -112,12 +130,12 @@ export function AuthProvider({ children }) {
     router.push('/login');
   };
 
-  const isOnline = id => onlineUsers.has(id);
+  const isOnline = id => onlineUsers.has(id) || dbOnlineUsers.has(id);
 
   return (
     <AuthContext.Provider
       value={{
-        user, loading, socket, login, register, logout,
+        user, loading, socket, socketHealthy, login, register, logout,
         isOnline, unreadNotifications, setUnreadNotifications,
         notificationFeed, refreshNotifications, toasts,
       }}

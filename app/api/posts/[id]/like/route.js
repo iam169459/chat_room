@@ -2,8 +2,11 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthUser } from '@/lib/auth';
 import { emitToUser } from '@/lib/emit';
+import { withDb } from '@/lib/db-errors';
 
-export async function POST(req, { params }) {
+export const dynamic = 'force-dynamic';
+
+export const POST = withDb(async (req, { params }) => {
   const me = await getAuthUser(req);
   if (!me) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { reaction } = await req.json().catch(() => ({}));
@@ -33,4 +36,4 @@ export async function POST(req, { params }) {
     }
   }
   return NextResponse.json({ liked: true, reaction: reaction || 'like' });
-}
+});

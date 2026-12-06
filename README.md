@@ -120,6 +120,29 @@ Run the setup on its own anytime with `npm run setup` (or the older alias `npm r
 
 ---
 
+---
+
+## ▲ Deploying to Vercel
+
+The app is fully Vercel-compatible. Three things to know:
+
+1. **Use a hosted database** — SQLite does not persist on Vercel's serverless filesystem. Create a free database ([Neon](https://neon.tech) for PostgreSQL or [MongoDB Atlas](https://www.mongodb.com/atlas)), then in Vercel → **Settings → Environment Variables** add:
+   - `DATABASE_URL` = your connection string
+   - `JWT_SECRET` = a long random string
+2. **Create the tables once** — from your machine, with the same `DATABASE_URL`:
+   ```bash
+   npm run setup
+   ```
+3. **Deploy** — import the repo in Vercel and deploy (zero config; the Next.js build is auto-detected).
+
+**Real-time behavior on Vercel:** Vercel serverless functions can't host persistent WebSocket servers, so the app **automatically falls back to fast HTTP polling** (~2.5s) for chat messages and DB-backed presence for online indicators. Typing indicators require WebSockets and are only shown when a real-time server is available. For fully instant, socket-powered realtime, deploy to any Node host (Railway, Render, Fly.io, your VPS) with the same `npm run build && npm start` — the same code runs in both modes with no changes.
+
+**Health check:** visit `/api/health` on your deployment to verify the database connection and see setup hints.
+
+**Images** are stored in the database (not the filesystem), so avatar/cover/post uploads work identically on Vercel and Node hosts.
+
+---
+
 ## 🧭 Pages
 
 | Page | Route | What it does |
@@ -134,7 +157,7 @@ Run the setup on its own anytime with `npm run setup` (or the older alias `npm r
 | Profile | `/profile/<username>` | Avatar/cover, bio, posts, friend & message actions |
 | Notifications | `/notifications` | Full notification history with read state |
 
-## 🔌 API Overview (25 routes)
+## 🔌 API Overview (29 routes)
 
 | Area | Endpoints |
 |---|---|
@@ -145,7 +168,10 @@ Run the setup on its own anytime with `npm run setup` (or the older alias `npm r
 | Rooms | `GET/POST /api/rooms` · `POST /api/rooms/[id]/join` · `POST /api/rooms/join-by-code` · `GET /api/rooms/[id]/messages` · `GET /api/rooms/[id]/members` |
 | DMs | `GET/POST /api/dms` · `GET /api/dms/[userId]/messages` |
 | Notifications | `GET /api/notifications` · `POST /api/notifications/read` |
-| Uploads | `POST /api/upload` (multipart, images only) |
+| Messaging | `POST /api/messages` — REST send used automatically when WebSockets are unavailable (e.g. Vercel) |
+| Presence | `GET/POST /api/presence` — DB-backed online status (works on serverless) |
+| Uploads | `POST /api/upload` (multipart, images only) · `GET /api/uploads/[id]` — images stored in the database |
+| Diagnostics | `GET /api/health` — verifies the database connection |
 
 All endpoints require the session cookie except auth register/login, and every mutation is authorized server-side (e.g., only room members can read/send room messages, only post authors can delete).
 
