@@ -20,7 +20,7 @@ export default function Navbar() {
     <nav className="navbar">
       <div className="navbar-inner">
         <Link href="/" className="logo">
-          Chat<span>Room</span>
+          Purple<span>Chat</span>
         </Link>
         <div className="nav-links">
           {links.map(l => (

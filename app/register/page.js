@@ -32,7 +32,7 @@ export default function RegisterPage() {
   return (
     <div className="auth-page">
       <div className="auth-hero">
-        <h1 className="auth-logo">Chat<span>Room</span></h1>
+        <h1 className="auth-logo">Purple<span>Chat</span></h1>
         <p>Create an account to start chatting in real time.</p>
       </div>
       <form className="card auth-card" onSubmit={submit}>

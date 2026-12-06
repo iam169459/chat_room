@@ -166,6 +166,6 @@ app.prepare().then(() => {
 
   server.listen(port, err => {
     if (err) throw err;
-    console.log(`> Chat Room ready on http://localhost:${port}`);
+    console.log(`> Purple Chat ready on http://localhost:${port}`);
   });
 });

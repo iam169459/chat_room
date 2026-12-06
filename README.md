@@ -1,4 +1,4 @@
-# ChatRoom — Facebook-style Social Network with Real-time Chat
+# Purple Chat — Facebook-style Social Network with Real-time Chat
 
 A full-stack social app: news feed with reactions and comments, friend system, notifications, and real-time group chat rooms + direct messages.
 
