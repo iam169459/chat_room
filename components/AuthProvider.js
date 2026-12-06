@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { io } from 'socket.io-client';
 
@@ -14,6 +14,7 @@ export function AuthProvider({ children }) {
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [notificationFeed, setNotificationFeed] = useState([]);
   const [toasts, setToasts] = useState([]);
+  const socketRef = useRef(null);
   const router = useRouter();
 
   const pushToast = useCallback(t => {
@@ -43,16 +44,11 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    if (!user) {
-      if (socket) {
-        socket.disconnect();
-        setSocket(null);
-      }
-      return;
-    }
+    if (!user) return;
     refreshNotifications();
 
     const s = io({ withCredentials: true });
+    socketRef.current = s;
     setSocket(s);
 
     s.on('notification:new', n => {
@@ -80,8 +76,11 @@ export function AuthProvider({ children }) {
       });
     });
 
-    return () => s.disconnect();
-  }, [user, refreshNotifications, pushToast, socket]);
+    return () => {
+      s.disconnect();
+      socketRef.current = null;
+    };
+  }, [user, refreshNotifications, pushToast]);
 
   const login = async (email, password) => {
     const res = await fetch('/api/auth/login', {
@@ -89,7 +88,7 @@ export function AuthProvider({ children }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    const data = await res.json();
+    const data = await readJson(res);
     if (!res.ok) throw new Error(data.error || 'Login failed');
     setUser(data.user);
     router.push('/');
@@ -101,7 +100,7 @@ export function AuthProvider({ children }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, username, displayName, password }),
     });
-    const data = await res.json();
+    const data = await readJson(res);
     if (!res.ok) throw new Error(data.error || 'Registration failed');
     setUser(data.user);
     router.push('/');
@@ -137,4 +136,12 @@ export function AuthProvider({ children }) {
 
 export function useAuth() {
   return useContext(AuthContext);
+}
+
+export async function readJson(res) {
+  try {
+    return await res.json();
+  } catch {
+    return {};
+  }
 }
